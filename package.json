@@ -1,0 +1,19 @@
+{
+  "name": "analogkb",
+  "version": "0.0.1",
+  "description": "Per-key analog depth (0..1) from Hall Effect keyboards, for the web.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test test/",
+    "probe": "vite probe"
+  },
+  "devDependencies": {
+    "@types/w3c-web-hid": "^1.0.6",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0"
+  }
+}
