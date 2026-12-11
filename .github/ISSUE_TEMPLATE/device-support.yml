@@ -1,0 +1,36 @@
+name: Keyboard support request
+description: Ask for (or start) support for a Hall Effect / analog keyboard
+labels: [device]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Keyboard (brand and model)
+      placeholder: MonsGeek FUN75
+    validations:
+      required: true
+  - type: input
+    id: ids
+    attributes:
+      label: VID / PID
+      description: From the probe page (http://localhost:5174) or Windows Device Manager (Details > Hardware Ids).
+      placeholder: 0x3151 / 0x5029
+    validations:
+      required: true
+  - type: dropdown
+    id: works
+    attributes:
+      label: Does depth.html already show depth with the existing profiles?
+      options: ["No", "Yes, partially", "Yes"]
+    validations:
+      required: true
+  - type: input
+    id: software
+    attributes:
+      label: Vendor software (name, version, Electron or native if you know)
+  - type: textarea
+    id: probe
+    attributes:
+      label: Probe output
+      description: Paste the device blocks from the probe page (interfaces, report ids). Attach an exported log (.json) after pressing a key slowly, if anything moved.
+      render: text
