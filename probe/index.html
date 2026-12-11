@@ -47,12 +47,17 @@ async function watch(dev) {
   const iface = ifaceSeq++;
   const box = document.createElement('div');
   box.className = 'dev';
-  const cols = dev.collections.map(c => `page 0x${hex(c.usagePage, 4)} usage 0x${hex(c.usage, 4)} in:[${c.inputReports.map(r => r.reportId).join(',')}]`);
-  box.innerHTML = `<b>#${iface} ${dev.productName}</b> vid 0x${hex(dev.vendorId, 4)} pid 0x${hex(dev.productId, 4)}<br>${cols.join('<br>')}`;
+  const ids = (rs) => rs.map(r => `${r.reportId}(${r.items.reduce((n, i) => n + i.reportSize * i.reportCount, 0) / 8}B)`).join(',');
+  const cols = dev.collections.map(c => `page 0x${hex(c.usagePage, 4)} usage 0x${hex(c.usage, 4)} in:[${ids(c.inputReports)}] out:[${ids(c.outputReports)}] feature:[${ids(c.featureReports)}]`);
+  box.innerHTML = `<b>#${iface} ${dev.productName}</b> vid 0x${hex(dev.vendorId, 4)} pid 0x${hex(dev.productId, 4)} <span class="status">abrindo…</span><br>${cols.join('<br>')}`;
   out.append(box);
+  const status = box.querySelector('.status');
   try { if (!dev.opened) await dev.open(); }
-  catch (e) { box.append(` — não abriu: ${e.message} (interface bloqueada pelo navegador, normal p/ teclado padrão)`); return; }
+  catch (e) { status.textContent = `não abriu: ${e.message}`; return; }
+  let count = 0;
+  status.textContent = 'aberto, 0 reports';
   dev.addEventListener('inputreport', (e) => {
+    status.textContent = `aberto, ${++count} reports`;
     const bytes = [...new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength)];
     log.push({ t: Math.round(performance.now() - t0), iface, vid: dev.vendorId, pid: dev.productId, reportId: e.reportId, bytes });
     exportBtn.disabled = false;
