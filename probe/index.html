@@ -19,6 +19,12 @@
 <button id="connect">Conectar teclado</button>
 <button id="export" disabled>Exportar log (.json)</button>
 <button id="clear">Limpar</button>
+<br><br>
+<button id="magOn">Modo analógico ON (RongYuan 0x1B)</button>
+<button id="magOff">Modo analógico OFF</button>
+<span id="magStatus"></span>
+<p id="hint2">⚠ Com o modo ON o teclado para de digitar (normal, é o "teste analógico" do software oficial). Desligue pelo botão OFF com o mouse. Se travar, desplugue e plugue de novo.
+Feche o software MechLands antes, para ele não disputar o teclado.</p>
 <p id="hint">Selecione TODAS as interfaces do teclado no picker (Ctrl/Shift+clique se a lista deixar).
 Laranja = mudou agora. Contorno verde = byte que já variou. Aperte uma tecla bem devagar e procure um byte que sobe gradual.</p>
 <div id="out"></div>
@@ -42,6 +48,28 @@ exportBtn.onclick = () => {
   Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `hid-log-${Date.now()}.json` }).click();
 };
 
+// RongYuan feature command: 64 bytes, [0]=cmd, [1..]=args, [7]=0xFF - sum([0..6]) ("BIT7" checksum).
+function rongyuanCmd(...args) {
+  const buf = new Uint8Array(64);
+  buf.set(args);
+  buf[7] = 0xff - (buf.slice(0, 7).reduce((a, b) => a + b, 0) & 0xff);
+  return buf;
+}
+const opened = [];
+const magStatus = document.getElementById('magStatus');
+async function setMagnetismReport(on) {
+  const targets = opened.filter(d => d.collections.some(c => c.usagePage >= 0xff00 && c.featureReports.length));
+  if (!targets.length) { magStatus.textContent = 'nenhuma interface vendor com feature report aberta'; return; }
+  const results = await Promise.all(targets.map(async (d) => {
+    try { await d.sendFeatureReport(0, rongyuanCmd(0x1b, on ? 1 : 0)); return `#${opened.indexOf(d)} ok`; }
+    catch (e) { return `#${opened.indexOf(d)} erro: ${e.message}`; }
+  }));
+  magStatus.textContent = `${on ? 'ON' : 'OFF'} → ${results.join(' | ')}`;
+}
+document.getElementById('magOn').onclick = () => setMagnetismReport(true);
+document.getElementById('magOff').onclick = () => setMagnetismReport(false);
+addEventListener('beforeunload', () => { setMagnetismReport(false); });
+
 let ifaceSeq = 0;
 async function watch(dev) {
   const iface = ifaceSeq++;
@@ -54,6 +82,7 @@ async function watch(dev) {
   const status = box.querySelector('.status');
   try { if (!dev.opened) await dev.open(); }
   catch (e) { status.textContent = `não abriu: ${e.message}`; return; }
+  opened[iface] = dev;
   let count = 0;
   status.textContent = 'aberto, 0 reports';
   dev.addEventListener('inputreport', (e) => {
