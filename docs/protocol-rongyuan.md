@@ -35,4 +35,10 @@ Vendor input report, app reads `msg[1..3]`:
 
 While ON the board stops typing (official UI warns about it). Send OFF to restore, or replug.
 
-TODO: confirm with real captures which bytes carry key index + depth on the M75, and travel range (app config says max ~3.4 mm).
+## Confirmed on M75 hardware (2026-12-10)
+
+- Travel arrives as input report id 5, 31 bytes: `[0x1B, travel lo, travel hi, matrix index, 0...]`.
+- Travel: uint16 LE, 0.01 mm, 0..350 (3.50 mm). ~1 report/ms while a key moves.
+- Matrix index -> HID usage via the app's ry5088 default matrix (9=A, 14=W, 21=D verified). Table in `src/devices/m75.ts`.
+- ON/OFF through feature report 0 on the vendor interface works from WebHID, checksum BIT7 as above.
+- End to end through the lib (`probe/depth.html`) verified.

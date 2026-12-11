@@ -25,7 +25,12 @@ analog.onChange((code, depth) => console.log(code, depth));
 | `DigitalKeyboardAdapter` | keydown/keyup, smoothed ramp | all |
 | `WebHIDAdapter` + `HidProfile` | raw USB input reports | Chrome/Edge |
 
-New keyboard = new `HidProfile` in `src/devices/` (`filters`, optional `init`, `parse`).
+New keyboard = new `HidProfile` in `src/devices/` (`filters`, optional `init`/`stop`, `parse`).
+
+Supported: **MechLands M75** (`m75`, RongYuan protocol, see [docs/protocol-rongyuan.md](docs/protocol-rongyuan.md)).
+While connected the board streams depth and does not type; `analog.use(otherAdapter)` or closing the tab gives typing back.
+
+Live check: `npm run probe`, then http://localhost:5174/depth.html in Chrome.
 
 ## Mapping a keyboard's protocol
 
