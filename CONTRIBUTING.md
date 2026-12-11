@@ -18,8 +18,11 @@ npm run probe   # http://localhost:5174
 ### 1. Does your board already work?
 
 Open http://localhost:5174/depth.html, click *Conectar teclado analógico*.
-If your board shows up and bars move, it's already covered (e.g. many `VID 0x3151` boards share the RongYuan protocol).
-Open a PR adding it to the supported list in the README anyway.
+If your board shows up and bars move, it's already covered. Open a PR adding it to the supported list in the README anyway.
+
+Not found? Tick *incluir perfis experimentais* and try again. If it connects through `RongYuan (generic, experimental)`
+and the right bars move for the right keys, it only needs a device file (step 2) to become verified.
+If bars move but under the wrong key names, it needs its own `matrix`.
 
 ### 2. Is it a known protocol family?
 

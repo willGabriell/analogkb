@@ -15,11 +15,12 @@
 <body>
 <button id="m75">Conectar teclado analógico</button>
 <button id="digital">Voltar p/ teclado digital</button>
+<label><input type="checkbox" id="exp"> incluir perfis experimentais</label>
 <span id="status">fonte: digital</span>
 <p>Aperte teclas devagar. Com teclado analógico conectado ele não digita; clique em "Voltar" para liberar.</p>
 <div id="keys"></div>
 <script type="module">
-import { Analog, DigitalKeyboardAdapter, WebHIDAdapter, profiles } from '../src/index.ts';
+import { Analog, DigitalKeyboardAdapter, WebHIDAdapter, profiles, experimentalProfiles } from '../src/index.ts';
 
 const analog = new Analog();
 const status = document.getElementById('status');
@@ -30,7 +31,8 @@ await analog.use(new DigitalKeyboardAdapter());
 
 document.getElementById('m75').onclick = async () => {
   try {
-    const hid = await WebHIDAdapter.request(profiles);
+    const hid = await WebHIDAdapter.request(
+      document.getElementById("exp").checked ? [...profiles, ...experimentalProfiles] : profiles);
     await analog.use(hid);
     status.textContent = `fonte: ${hid.profile.name} (analógico)`;
   } catch (e) { status.textContent = `erro: ${e.message}`; }

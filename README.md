@@ -27,6 +27,19 @@ Keys are `KeyboardEvent.code` strings, so the same code runs on analog and plain
 |---|---|---|---|
 | MechLands M75 | `m75` | [RongYuan](docs/protocol-rongyuan.md) | yes |
 
+### Untested boards (experimental)
+
+Many brands (MonsGeek, Epomaker, Akko, AttackShark...) ship RongYuan boards on VID `0x3151`.
+`experimentalProfiles` has a catch-all for them. Offer it as an opt-in, after the verified profiles:
+
+```ts
+import { profiles, experimentalProfiles } from 'analogkb';
+WebHIDAdapter.request([...profiles, ...experimentalProfiles]); // first match wins
+```
+
+It may name keys wrong on other chip families, and it sends the travel command to boards that were
+never tested. If it works on yours, please [add a profile](CONTRIBUTING.md#adding-a-keyboard).
+
 Own a different Hall Effect board? [Adding one](CONTRIBUTING.md#adding-a-keyboard) is usually a small file,
 and boards on a known protocol family are a few lines.
 
