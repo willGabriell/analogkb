@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>analogkb probe</title>
+<style>
+  body { font: 13px ui-monospace, Consolas, monospace; background: #111; color: #ddd; margin: 16px; }
+  button { font: inherit; padding: 6px 12px; margin-right: 8px; }
+  .dev { margin: 12px 0; padding: 8px; border: 1px solid #333; }
+  .row { display: flex; flex-wrap: wrap; gap: 2px; margin: 4px 0; align-items: center; }
+  .id { width: 140px; color: #888; }
+  .b { width: 26px; text-align: center; background: #222; border-radius: 2px; }
+  .b.hot { background: #a60; color: #fff; }
+  .b.moved { outline: 1px solid #4a8; }
+  #hint { color: #888; }
+</style>
+</head>
+<body>
+<button id="connect">Conectar teclado</button>
+<button id="export" disabled>Exportar log (.json)</button>
+<button id="clear">Limpar</button>
+<p id="hint">Selecione TODAS as interfaces do teclado no picker (Ctrl/Shift+clique se a lista deixar).
+Laranja = mudou agora. Contorno verde = byte que já variou. Aperte uma tecla bem devagar e procure um byte que sobe gradual.</p>
+<div id="out"></div>
+<script type="module">
+const out = document.getElementById('out');
+const exportBtn = document.getElementById('export');
+const log = []; // { t, iface, reportId, bytes }
+const rows = new Map(); // key -> { cells, last, moved:Set }
+const t0 = performance.now();
+const hex = (n, w = 2) => n.toString(16).padStart(w, '0');
+
+if (!('hid' in navigator)) out.textContent = 'WebHID indisponível. Use Chrome/Edge em localhost.';
+
+document.getElementById('connect').onclick = async () => {
+  const devices = await navigator.hid.requestDevice({ filters: [] });
+  devices.forEach(watch);
+};
+document.getElementById('clear').onclick = () => { log.length = 0; rows.clear(); out.innerHTML = ''; exportBtn.disabled = true; };
+exportBtn.onclick = () => {
+  const blob = new Blob([JSON.stringify(log)], { type: 'application/json' });
+  Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `hid-log-${Date.now()}.json` }).click();
+};
+
+let ifaceSeq = 0;
+async function watch(dev) {
+  const iface = ifaceSeq++;
+  const box = document.createElement('div');
+  box.className = 'dev';
+  const cols = dev.collections.map(c => `page 0x${hex(c.usagePage, 4)} usage 0x${hex(c.usage, 4)} in:[${c.inputReports.map(r => r.reportId).join(',')}]`);
+  box.innerHTML = `<b>#${iface} ${dev.productName}</b> vid 0x${hex(dev.vendorId, 4)} pid 0x${hex(dev.productId, 4)}<br>${cols.join('<br>')}`;
+  out.append(box);
+  try { if (!dev.opened) await dev.open(); }
+  catch (e) { box.append(` — não abriu: ${e.message} (interface bloqueada pelo navegador, normal p/ teclado padrão)`); return; }
+  dev.addEventListener('inputreport', (e) => {
+    const bytes = [...new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength)];
+    log.push({ t: Math.round(performance.now() - t0), iface, vid: dev.vendorId, pid: dev.productId, reportId: e.reportId, bytes });
+    exportBtn.disabled = false;
+    render(box, `${iface}:${e.reportId}`, e.reportId, bytes);
+  });
+}
+
+function render(box, key, reportId, bytes) {
+  let r = rows.get(key);
+  if (!r || r.cells.length !== bytes.length) {
+    const el = document.createElement('div');
+    el.className = 'row';
+    el.innerHTML = `<span class="id">report ${reportId} (${bytes.length}B)</span>`;
+    const cells = bytes.map((_, i) => { const c = document.createElement('span'); c.className = 'b'; c.title = `byte ${i}`; el.append(c); return c; });
+    r?.el.remove();
+    r = { el, cells, last: bytes, moved: new Set() };
+    rows.set(key, r);
+    box.append(el);
+  }
+  bytes.forEach((v, i) => {
+    const c = r.cells[i];
+    c.textContent = hex(v);
+    const changed = v !== r.last[i];
+    c.classList.toggle('hot', changed);
+    if (changed) r.moved.add(i), c.classList.add('moved');
+  });
+  r.last = bytes;
+}
+</script>
+</body>
+</html>
