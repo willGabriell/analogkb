@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>analogkb depth</title>
+<style>
+  body { font: 14px ui-monospace, Consolas, monospace; background: #111; color: #ddd; margin: 16px; }
+  button { font: inherit; padding: 6px 12px; margin-right: 8px; }
+  .k { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  .k span { width: 110px; }
+  .bar { width: 300px; height: 14px; background: #222; }
+  .bar i { display: block; height: 100%; background: #4a8; }
+</style>
+</head>
+<body>
+<button id="m75">Conectar M75</button>
+<button id="digital">Voltar p/ teclado digital</button>
+<span id="status">fonte: digital</span>
+<p>Aperte teclas devagar. Com M75 conectado o teclado não digita; clique em "Voltar" para liberar.</p>
+<div id="keys"></div>
+<script type="module">
+import { Analog, DigitalKeyboardAdapter, WebHIDAdapter, m75 } from '../src/index.ts';
+
+const analog = new Analog();
+const status = document.getElementById('status');
+const keys = document.getElementById('keys');
+const bars = new Map();
+
+await analog.use(new DigitalKeyboardAdapter());
+
+document.getElementById('m75').onclick = async () => {
+  try {
+    await analog.use(await WebHIDAdapter.request(m75));
+    status.textContent = 'fonte: M75 (analógico)';
+  } catch (e) { status.textContent = `erro: ${e.message}`; }
+};
+document.getElementById('digital').onclick = async () => {
+  await analog.use(new DigitalKeyboardAdapter());
+  status.textContent = 'fonte: digital';
+};
+
+analog.onChange((code, depth) => {
+  let bar = bars.get(code);
+  if (!bar) {
+    const row = document.createElement('div');
+    row.className = 'k';
+    row.innerHTML = `<span>${code}</span><div class="bar"><i></i></div><b></b>`;
+    keys.append(row);
+    bar = { fill: row.querySelector('i'), num: row.querySelector('b') };
+    bars.set(code, bar);
+  }
+  bar.fill.style.width = `${depth * 100}%`;
+  bar.num.textContent = `${depth.toFixed(2)}  raw ${analog.rawDepth(code).toFixed(3)}`;
+});
+</script>
+</body>
+</html>
