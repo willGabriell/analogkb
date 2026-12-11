@@ -1,3 +1,4 @@
+/// <reference types="w3c-web-hid" preserve="true" />
 import type { Adapter, DepthListener, KeyCode } from '../analog.ts';
 
 /** Everything keyboard-specific lives here. One profile per keyboard model. */
