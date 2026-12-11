@@ -36,7 +36,8 @@ const setReport = async (d: HIDDevice, on: boolean) => {
 
 export interface RongyuanOptions {
   name: string;
-  productId: number;
+  /** Omit to match every board of the vendor (see rongyuanGeneric). */
+  productId?: number;
   vendorId?: number;
   /** Matrix index -> HID usage. Default: ry5088 matrix. */
   matrix?: number[];
@@ -50,7 +51,9 @@ export function rongyuanProfile(opts: RongyuanOptions): HidProfile {
   return {
     name: opts.name,
     // vid/pid only: grant every interface, parse() picks the travel reports wherever they arrive.
-    filters: [{ vendorId: opts.vendorId ?? 0x3151, productId: opts.productId }],
+    filters: [opts.productId === undefined
+      ? { vendorId: opts.vendorId ?? 0x3151 }
+      : { vendorId: opts.vendorId ?? 0x3151, productId: opts.productId }],
     init: (d) => setReport(d, true),
     stop: (d) => setReport(d, false),
     *parse(reportId, data) {
@@ -60,3 +63,11 @@ export function rongyuanProfile(opts: RongyuanOptions): HidProfile {
     },
   };
 }
+
+/**
+ * EXPERIMENTAL catch-all for any VID 0x3151 board without a dedicated profile.
+ * Assumes the ry5088 matrix: keys on other chips (yc3121, pan1086) may come out under the wrong code.
+ * Sends cmd 0x1B to the board; on a RongYuan device that is not Hall Effect that byte may mean
+ * something else, so apps should only offer this when the user opts in.
+ */
+export const rongyuanGeneric = rongyuanProfile({ name: 'RongYuan (generic, experimental)' });
