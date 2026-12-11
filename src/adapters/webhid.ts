@@ -32,21 +32,30 @@ export class WebHIDAdapter implements Adapter {
     return typeof navigator !== 'undefined' && 'hid' in navigator;
   }
 
-  /** Shows the browser picker. Must run inside a user gesture (click handler). */
-  static async request(profile: HidProfile): Promise<WebHIDAdapter> {
-    const devices = await navigator.hid.requestDevice({ filters: profile.filters });
-    if (!devices.length) throw new Error('No device selected');
-    return new WebHIDAdapter(profile, devices);
+  /**
+   * Shows the browser picker. Must run inside a user gesture (click handler).
+   * Pass several profiles (e.g. `profiles` from the registry) to let the user pick any supported board.
+   */
+  static async request(profiles: HidProfile | HidProfile[]): Promise<WebHIDAdapter> {
+    const list = [profiles].flat();
+    const devices = await navigator.hid.requestDevice({ filters: list.flatMap((p) => p.filters) });
+    const adapter = WebHIDAdapter.#pick(list, devices);
+    if (!adapter) throw new Error('No supported device selected');
+    return adapter;
   }
 
-  /** Reconnect without a picker to devices the user already granted on this origin. */
-  static async granted(profile: HidProfile): Promise<WebHIDAdapter | null> {
-    const devices = (await navigator.hid.getDevices()).filter((d) =>
-      profile.filters.length === 0 ||
-      profile.filters.some((f) =>
-        (f.vendorId === undefined || f.vendorId === d.vendorId) &&
-        (f.productId === undefined || f.productId === d.productId)));
-    return devices.length ? new WebHIDAdapter(profile, devices) : null;
+  /** Reconnect without a picker to a board the user already granted on this origin. */
+  static async granted(profiles: HidProfile | HidProfile[]): Promise<WebHIDAdapter | null> {
+    return WebHIDAdapter.#pick([profiles].flat(), await navigator.hid.getDevices());
+  }
+
+  // First device that matches a profile decides the profile; keep that board's other interfaces.
+  static #pick(profiles: HidProfile[], devices: HIDDevice[]): WebHIDAdapter | null {
+    for (const d of devices) {
+      const profile = profiles.find((p) => matches(p, d));
+      if (profile) return new WebHIDAdapter(profile, devices.filter((x) => matches(profile, x)));
+    }
+    return null;
   }
 
   async start(emit: DepthListener): Promise<void> {
@@ -78,4 +87,11 @@ export class WebHIDAdapter implements Adapter {
   #onReport = (e: HIDInputReportEvent) => {
     for (const [code, depth] of this.profile.parse(e.reportId, e.data, e.device)) this.#emit(code, depth);
   };
+}
+
+/** vid/pid check against a profile's filters (usage filters are left to the picker). */
+export function matches(profile: HidProfile, d: HIDDevice): boolean {
+  return profile.filters.length === 0 || profile.filters.some((f) =>
+    (f.vendorId === undefined || f.vendorId === d.vendorId) &&
+    (f.productId === undefined || f.productId === d.productId));
 }

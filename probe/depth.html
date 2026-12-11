@@ -13,13 +13,13 @@
 </style>
 </head>
 <body>
-<button id="m75">Conectar M75</button>
+<button id="m75">Conectar teclado analógico</button>
 <button id="digital">Voltar p/ teclado digital</button>
 <span id="status">fonte: digital</span>
-<p>Aperte teclas devagar. Com M75 conectado o teclado não digita; clique em "Voltar" para liberar.</p>
+<p>Aperte teclas devagar. Com teclado analógico conectado ele não digita; clique em "Voltar" para liberar.</p>
 <div id="keys"></div>
 <script type="module">
-import { Analog, DigitalKeyboardAdapter, WebHIDAdapter, m75 } from '../src/index.ts';
+import { Analog, DigitalKeyboardAdapter, WebHIDAdapter, profiles } from '../src/index.ts';
 
 const analog = new Analog();
 const status = document.getElementById('status');
@@ -30,8 +30,9 @@ await analog.use(new DigitalKeyboardAdapter());
 
 document.getElementById('m75').onclick = async () => {
   try {
-    await analog.use(await WebHIDAdapter.request(m75));
-    status.textContent = 'fonte: M75 (analógico)';
+    const hid = await WebHIDAdapter.request(profiles);
+    await analog.use(hid);
+    status.textContent = `fonte: ${hid.profile.name} (analógico)`;
   } catch (e) { status.textContent = `erro: ${e.message}`; }
 };
 document.getElementById('digital').onclick = async () => {

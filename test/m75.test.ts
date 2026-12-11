@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { m75, rongyuanCmd } from '../src/devices/m75.ts';
+import { m75 } from '../src/devices/m75.ts';
+import { rongyuanCmd } from '../src/protocols/rongyuan.ts';
 
 const parse = (reportId: number, bytes: number[]) =>
   [...m75.parse(reportId, new DataView(new Uint8Array(bytes).buffer), {} as HIDDevice)];
