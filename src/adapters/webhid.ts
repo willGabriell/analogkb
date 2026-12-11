@@ -7,6 +7,8 @@ export interface HidProfile {
   filters: HIDDeviceFilter[];
   /** Optional activation command (some boards only stream depth after a vendor feature/output report). */
   init?(device: HIDDevice): Promise<void>;
+  /** Optional deactivation, run before close (e.g. give typing back to the user). */
+  stop?(device: HIDDevice): Promise<void>;
   /** Turn one input report into [code, depth 0..1] pairs. Return nothing for reports you don't care about. */
   parse(reportId: number, data: DataView, device: HIDDevice): Iterable<[KeyCode, number]>;
 }
@@ -49,19 +51,29 @@ export class WebHIDAdapter implements Adapter {
 
   async start(emit: DepthListener): Promise<void> {
     this.#emit = emit;
+    let ok = 0;
     for (const d of this.devices) {
-      if (!d.opened) await d.open();
+      // The browser refuses some interfaces of a keyboard (the standard typing one). Skip those.
+      try { if (!d.opened) await d.open(); } catch { continue; }
       d.addEventListener('inputreport', this.#onReport);
       await this.profile.init?.(d);
+      ok++;
     }
+    if (!ok) throw new Error(`${this.profile.name}: no interface could be opened`);
+    // Best effort: leave the board usable if the tab closes mid-session.
+    addEventListener('pagehide', this.#onPageHide);
   }
 
   stop(): void {
+    removeEventListener('pagehide', this.#onPageHide);
     for (const d of this.devices) {
       d.removeEventListener('inputreport', this.#onReport);
-      d.close().catch(() => {});
+      if (!d.opened) continue;
+      Promise.resolve(this.profile.stop?.(d)).catch(() => {}).finally(() => d.close().catch(() => {}));
     }
   }
+
+  #onPageHide = () => this.stop();
 
   #onReport = (e: HIDInputReportEvent) => {
     for (const [code, depth] of this.profile.parse(e.reportId, e.data, e.device)) this.#emit(code, depth);
